@@ -1,0 +1,158 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<title>Login Wallet</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+
+<style>
+
+body{
+margin:0;
+font-family:Arial;
+background:#0f172a;
+display:flex;
+justify-content:center;
+align-items:center;
+height:100vh;
+color:white;
+}
+
+.box{
+background:#1e293b;
+padding:40px;
+border-radius:10px;
+width:320px;
+text-align:center;
+}
+
+h2{
+margin-top:0;
+}
+
+input{
+width:100%;
+padding:12px;
+margin:8px 0;
+border-radius:6px;
+border:none;
+outline:none;
+}
+
+button{
+width:100%;
+padding:12px;
+margin-top:10px;
+border:none;
+border-radius:6px;
+background:#22c55e;
+color:white;
+font-size:16px;
+cursor:pointer;
+}
+
+button:hover{
+background:#16a34a;
+}
+
+.register{
+background:#3b82f6;
+}
+
+</style>
+</head>
+
+<body>
+
+<div class="box">
+
+<h2>Login Akun</h2>
+
+<input id="username" placeholder="Username">
+<input id="password" type="password" placeholder="Password">
+
+<button onclick="login()">Login</button>
+<button class="register" onclick="register()">Register</button>
+
+</div>
+
+<script>
+
+async function login(){
+
+const username = document.getElementById("username").value
+const password = document.getElementById("password").value
+
+let res = await fetch("/login",{
+method:"POST",
+headers:{
+"Content-Type":"application/json"
+},
+body:JSON.stringify({username,password})
+})
+
+let data = await res.json()
+
+if(data.status==="ok"){
+
+localStorage.setItem("user",username)
+localStorage.setItem("role",data.role)
+
+/* ======================
+   LOGIN ADMIN
+====================== */
+
+if(data.role === "admin"){
+
+window.location="admin.html"
+
+}else{
+
+window.location="dashboard.html"
+
+}
+
+}else{
+
+alert("Login gagal")
+
+}
+
+}
+
+
+async function register(){
+
+const username = document.getElementById("username").value
+const password = document.getElementById("password").value
+
+let res = await fetch("/register",{
+method:"POST",
+headers:{
+"Content-Type":"application/json"
+},
+body:JSON.stringify({username,password})
+})
+
+let data = await res.json()
+
+if(data.status==="ok"){
+
+alert("Register berhasil")
+
+}else if(data.status==="exist"){
+
+alert("Username sudah digunakan")
+
+}else{
+
+alert("Register gagal")
+
+}
+
+}
+
+</script>
+
+</body>
+</html>

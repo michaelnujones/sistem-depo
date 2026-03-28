@@ -1,0 +1,92 @@
+<h1>Admin Panel</h1>
+<button onclick="logout()">Logout</button>
+
+<script> 
+/* =========================
+   logout
+========================= */
+function logout(){
+localStorage.clear()
+window.location="login.html"
+}
+</script>
+<div id="list"></div>
+
+<script>
+
+async function load(){
+
+let res = await fetch("/transactions")
+let data = await res.json()
+
+list.innerHTML = data.map(d=>
+
+`
+<div style="border:1px solid #444;padding:10px;margin:10px">
+
+User : ${d.username}<br>
+Type : ${d.type}<br>
+Jumlah : ${d.amount}<br>
+Status : ${d.status}<br>
+
+${d.proof ? 
+`<br>
+Bukti Transfer:<br>
+<a href="/uploads/${d.proof}" target="_blank">
+<img src="/uploads/${d.proof}" style="width:200px;border-radius:6px">
+</a>
+<br><br>`
+: ""
+}
+
+${d.status === "pending" ? 
+
+(d.type === "deposit" ? 
+`<button onclick="approveDeposit(${d.id})">Approve Deposit</button>`
+:
+`<button onclick="approveWithdraw(${d.id})">Approve Withdraw</button>`
+)
+
+: 
+
+`<span style="color:green;font-weight:bold">
+✔ Sudah Di Approve
+</span>`
+
+}
+
+</div>
+
+`
+
+).join("")
+
+}
+
+async function approveDeposit(id){
+
+await fetch("/approveDeposit",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({id})
+})
+
+load()
+
+}
+
+async function approveWithdraw(id){
+
+await fetch("/approveWithdraw",{
+method:"POST",
+headers:{"Content-Type":"application/json"},
+body:JSON.stringify({id})
+})
+
+load()
+
+}
+
+load()
+
+</script>

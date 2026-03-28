@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html>
+<head>
+<title>Dashboard Wallet</title>
+
+<style>
+body{
+font-family:Arial;
+background:#f4f4f4;
+padding:30px;
+}
+
+/* HEADER */
+.topbar{
+display:flex;
+justify-content:space-between;
+align-items:center;
+}
+
+.menu button{
+margin-left:10px;
+}
+
+/* BOX */
+.box{
+background:white;
+padding:20px;
+margin-top:20px;
+border-radius:10px;
+}
+
+/* BUTTON */
+button{
+padding:8px 15px;
+cursor:pointer;
+border:none;
+background:#3498db;
+color:white;
+border-radius:5px;
+}
+
+button:hover{
+background:#2980b9;
+}
+
+/* TABLE */
+table{
+width:100%;
+border-collapse:collapse;
+}
+
+td,th{
+border:1px solid #ddd;
+padding:8px;
+}
+
+/* HIDE */
+.hidden{
+display:none;
+}
+
+#depositLoading{
+text-align:center;
+padding:20px;
+}
+
+</style>
+
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="topbar">
+<div>
+<h2>Dashboard</h2>
+<h3>Selamat Datang, <span id="namaUser"></span></h3>
+</div>
+
+<div class="menu">
+<button onclick="showPage('homePage')">Home</button>
+<button onclick="showPage('depositPage')">Deposit</button>
+<button onclick="showPage('withdrawPage')">Withdraw</button>
+<button onclick="showPage('historyPage')">Riwayat</button>
+<button onclick="logout()">Logout</button>
+</div>
+</div>
+
+<!-- HOME -->
+<div id="homePage" class="box">
+<h3>Saldo Anda</h3>
+<h1 id="saldo">Loading...</h1>
+</div>
+
+<!-- DEPOSIT -->
+<div id="depositPage" class="box hidden">
+<h3>Deposit</h3>
+
+<div id="depositForm">
+<input type="number" id="depositAmount" placeholder="Jumlah">
+<br><br>
+<input type="file" id="proof" required>
+<small style="color:red">(Bukti transfer wajib)</small>
+<br><br>
+
+<button id="btnDeposit" onclick="deposit()">Deposit</button>
+</div>
+
+<!-- LOADING -->
+<div id="depositLoading" class="hidden">
+<h3 style="color:orange;">⏳ Deposit anda sedang diproses...</h3>
+<p>Menunggu persetujuan admin</p>
+</div>
+
+</div>
+
+<!-- WITHDRAW -->
+<!-- WITHDRAW -->
+<div id="withdrawPage" class="box hidden">
+<h3>Withdraw</h3>
+
+<div id="withdrawForm">
+<input type="number" id="withdrawAmount" placeholder="Jumlah">
+<br><br>
+
+<button onclick="withdraw()">Withdraw</button>
+</div>
+
+<!-- LOADING -->
+<div id="withdrawLoading" class="hidden">
+<h3 style="color:orange;">⏳ Withdraw anda sedang diproses...</h3>
+<p>Menunggu persetujuan admin</p>
+</div>
+
+</div>
+
+<!-- HISTORY -->
+<div id="historyPage" class="box hidden">
+<h3>Riwayat Transaksi</h3>
+
+<table>
+<thead>
+<tr>
+<th>ID</th>
+<th>Tipe</th>
+<th>Jumlah</th>
+<th>Status</th>
+<th>Tanggal</th>
+</tr>
+</thead>
+
+<tbody id="history"></tbody>
+</table>
+</div>
+
+<script>
+const MIN_DEPOSIT = 10000
+const MIN_WITHDRAW = 10000
+
+/* =========================
+   SWITCH HALAMAN
+========================= */
+function showPage(page){
+const pages = ["homePage","depositPage","withdrawPage","historyPage"]
+
+pages.forEach(p=>{
+document.getElementById(p).classList.add("hidden")
+})
+
+document.getElementById(page).classList.remove("hidden")
+}
+
+/* =========================
+   LOGOUT
+========================= */
+function logout(){
+localStorage.clear()
+window.location="login.html"
+}
+
+/* =========================
+   FORMAT RUPIAH
+========================= */
+function formatRupiah(angka){
+return new Intl.NumberFormat('id-ID').format(angka)
+}
+
+/* =========================
+   USER
+========================= */
+const username = localStorage.getItem("user")
+document.getElementById("namaUser").innerText = username
+
+if(!username){
+alert("Silahkan login dulu")
+window.location="login.html"
+}
+
+/* =================
+   SALDO
+================= */
+function loadSaldo(){
+
+fetch("http://localhost:3000/saldo/"+username)
+.then(res=>res.json())
+.then(data=>{
+
+document.getElementById("saldo").innerText =
+"Rp " + formatRupiah(data.saldo)
+
+})
+
+}
+
+/* =================
+   RIWAYAT
+================= */
+function loadHistory(){
+
+fetch("http://localhost:3000/history/"+username)
+.then(res=>res.json())
+.then(data=>{
+
+let html=""
+let depositPending = false
+let withdrawPending = false
+
+data.forEach(trx=>{
+
+if(trx.type === "deposit" && trx.status === "pending"){
+depositPending = true
+}
+
+if(trx.type === "withdraw" && trx.status === "pending"){
+withdrawPending = true
+}
+
+html+=`
+<tr>
+<td>${trx.id}</td>
+<td>${trx.type}</td>
+<td>Rp ${formatRupiah(trx.amount)}</td>
+<td>${trx.status}</td>
+<td>${trx.date}</td>
+</tr>
+`
+})
+
+document.getElementById("history").innerHTML = html
+
+// 🔥 DEPOSIT
+if(!depositPending){
+localStorage.removeItem("depositPending")
+document.getElementById("depositForm").classList.remove("hidden")
+document.getElementById("depositLoading").classList.add("hidden")
+}
+
+// 🔥 WITHDRAW
+if(!withdrawPending){
+localStorage.removeItem("withdrawPending")
+document.getElementById("withdrawForm").classList.remove("hidden")
+document.getElementById("withdrawLoading").classList.add("hidden")
+}
+
+})
+}
+
+
+/* =================
+   DEPOSIT
+================= */
+function deposit(){
+let jumlah = parseInt(document.getElementById("depositAmount").value)
+
+if(!jumlah) return alert("Masukkan jumlah!")
+
+// 🔥 VALIDASI MINIMUM
+if(jumlah < MIN_DEPOSIT){
+return alert("Minimum deposit Rp " + formatRupiah(MIN_DEPOSIT))
+}
+
+const proof = document.getElementById("proof").files[0]
+if(!proof) return alert("Upload bukti transfer!")
+
+// lanjut seperti biasa...
+
+// 🔥 TAMPILKAN LOADING
+document.getElementById("depositForm").classList.add("hidden")
+document.getElementById("depositLoading").classList.remove("hidden")
+
+// 🔥 SIMPAN STATUS (biar refresh ga hilang)
+localStorage.setItem("depositPending", "true")
+
+let form = new FormData()
+form.append("username",username)
+form.append("amount",jumlah)
+form.append("proof",proof)
+
+fetch("http://localhost:3000/deposit",{
+method:"POST",
+body:form
+})
+.then(res=>res.json())
+.then(data=>{
+alert("Deposit dikirim, menunggu admin")
+loadHistory()
+loadSaldo()
+})
+}
+
+/* =================
+CHECK STATUS DEPOSIT
+================= */
+function checkDepositStatus(){
+
+const pending = localStorage.getItem("depositPending")
+
+if(pending === "true"){
+document.getElementById("depositForm").classList.add("hidden")
+document.getElementById("depositLoading").classList.remove("hidden")
+}
+
+}
+
+checkDepositStatus()
+/* =================
+   WITHDRAW
+================= */
+function withdraw(){
+
+let jumlah = parseInt(document.getElementById("withdrawAmount").value)
+
+if(!jumlah) return alert("Masukkan jumlah!")
+
+// 🔥 VALIDASI MINIMUM
+if(jumlah < MIN_WITHDRAW){
+return alert("Minimum withdraw Rp " + formatRupiah(MIN_WITHDRAW))
+}
+
+// 🔥 TAMPILKAN LOADING
+document.getElementById("withdrawForm").classList.add("hidden")
+document.getElementById("withdrawLoading").classList.remove("hidden")
+
+// 🔥 SIMPAN STATUS
+localStorage.setItem("withdrawPending", "true")
+
+fetch("http://localhost:3000/withdraw",{
+
+method:"POST",
+
+headers:{
+"Content-Type":"application/json"
+},
+
+body:JSON.stringify({
+username:username,
+amount:jumlah
+})
+
+})
+.then(res=>res.json())
+.then(data=>{
+alert("Withdraw dikirim, menunggu admin")
+loadHistory()
+loadSaldo()
+})
+
+}
+
+
+/* =================
+CHECK STATUS WD
+================= */
+function checkWithdrawStatus(){
+
+const pending = localStorage.getItem("withdrawPending")
+
+if(pending === "true"){
+document.getElementById("withdrawForm").classList.add("hidden")
+document.getElementById("withdrawLoading").classList.remove("hidden")
+}
+
+}
+checkWithdrawStatus()
+
+
+
+/* =================
+   LOAD DATA
+================= */
+loadSaldo()
+loadHistory()
+
+</script>
+
+</body>
+</html>
